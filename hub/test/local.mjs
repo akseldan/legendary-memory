@@ -77,6 +77,21 @@ try {
   check('search finds a word', /quartzite|Cooling/.test(text(await call('search', { query: 'heatsink' }))));
   check('overview lists project', /Cooling System/.test(text(await call('recall', {}))));
 
+  // Two names that reduce to the same key words: each exact name reaches its own project.
+  await call('save_checkpoint', { project: 'ATHENA', title: 'Short start', summary: 'The heron plan.' });
+  const longFirst = await call('save_checkpoint', { project: 'Project Athena', title: 'Long start', summary: 'The egret plan.', new_project: true });
+  check('a second, similar project can be created on request', !longFirst.isError, text(longFirst));
+  const shortSave = await call('save_checkpoint', { project: 'ATHENA', title: 'Short again', summary: 'The kestrel plan.' });
+  const longSave = await call('save_checkpoint', { project: 'Project Athena', title: 'Long again', summary: 'The osprey plan.' });
+  check('save_checkpoint to the short exact name writes', !shortSave.isError && !/does not exactly match/.test(text(shortSave)), text(shortSave));
+  check('save_checkpoint to the long exact name writes', !longSave.isError && !/does not exactly match/.test(text(longSave)), text(longSave));
+  const shortRecall = text(await call('recall', { project: 'ATHENA', detail: 'full' }));
+  const longRecall = text(await call('recall', { project: 'Project Athena', detail: 'full' }));
+  check('recall of the short exact name reads only its project', /kestrel/.test(shortRecall) && !/osprey/.test(shortRecall), shortRecall);
+  check('recall of the long exact name reads only its project', /osprey/.test(longRecall) && !/kestrel/.test(longRecall), longRecall);
+  const loose = await call('save_checkpoint', { project: 'athena proj', title: 'Loose', summary: 'Should not land.' });
+  check('a loose name matching both still refuses to write', /does not exactly match/.test(text(loose)), text(loose));
+
   const secret = await call('save_artifact', { project: 'Cooling System', name: 'notes.txt', content: 'key sk-abcdefghijklmnopqrstuvwxyz0123456789ABCD end' });
   const art = text(secret);
   const artRef = art.match(/artifact:[0-9a-f-]+/)?.[0];
