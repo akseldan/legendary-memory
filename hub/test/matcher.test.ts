@@ -63,6 +63,39 @@ describe('resolveProject', () => {
     expect(r.match).toBeUndefined();
     expect(r.candidates.length).toBe(2);
   });
+  describe('when two names reduce to the same key words', () => {
+    const short = project('ATHENA');
+    const long = project('Project Athena');
+    const pair = dbWith(short, long);
+
+    it('resolves the short exact name to itself', async () => {
+      const r = await resolveProject(pair, 'ATHENA');
+      expect(r.match?.name).toBe('ATHENA');
+      expect(r.strong).toBe(true);
+      expect(r.fuzzy).toBe(false);
+      expect(r.candidates.map((p) => p.name)).toEqual(['Project Athena']);
+    });
+    it('resolves the long exact name to itself', async () => {
+      const r = await resolveProject(pair, 'project athena');
+      expect(r.match?.name).toBe('Project Athena');
+      expect(r.strong).toBe(true);
+      expect(r.candidates.map((p) => p.name)).toEqual(['ATHENA']);
+    });
+    it('resolves an exact slug', async () => {
+      const r = await resolveProject(pair, 'project-athena');
+      expect(r.match?.name).toBe('Project Athena');
+    });
+    it('still refuses to guess for a loose reference', async () => {
+      const r = await resolveProject(pair, 'athena proj');
+      expect(r.match).toBeUndefined();
+      expect(r.candidates.length).toBe(2);
+    });
+    it('does not let an exact match win when two projects share it', async () => {
+      const r = await resolveProject(dbWith(project('Orbit'), project('Rocket', 'orbit')), 'orbit');
+      expect(r.match).toBeUndefined();
+      expect(r.candidates.length).toBe(2);
+    });
+  });
   it('returns nothing for an empty reference', async () => {
     const r = await resolveProject(db, '   ');
     expect(r.match).toBeUndefined();

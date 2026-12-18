@@ -299,6 +299,18 @@ export async function resolveProject(db: Db, ref: string): Promise<Resolution> {
     .sort((a, b) => b.score - a.score);
   const [top, second] = scored;
   if (!top) return { fuzzy: false, candidates: [], strong: false };
+  // A unique exact name, slug or alias wins outright, even when another project reduces to the
+  // same key words ("ATHENA" and "Project Athena" both reduce to "athena").
+  const exact = scored.filter((entry) => entry.score === 100);
+  const [only] = exact;
+  if (only && exact.length === 1) {
+    return {
+      match: only.project,
+      fuzzy: false,
+      strong: true,
+      candidates: scored.filter((entry) => entry !== only).slice(0, 4).map((e) => e.project),
+    };
+  }
   const clear = top.score >= 80 && (!second || top.score - second.score >= 15);
   const onlyOne = top.score >= 60 && !second;
   if (clear || onlyOne) {
